@@ -1,0 +1,33 @@
+# 20230816--1219--EPP420: a real capture of the Ava-256 dataset, 80 views at 2048 x 1334
+# (real-capture scene of the paper). Goes on top of configs/stitch.yaml:
+#
+#   stitch-field --config configs/stitch.yaml --config configs/scenes/epp420_ava256.yaml \
+#       --data.dataset <dataset> --data.stage1_ply <stage-1 run>/point_cloud/iteration_30000/point_cloud.ply \
+#       --head.mesh <head fit>/flame_fine_fitted.ply --head.depth_dir <head fit>/depth \
+#       --head.scan_depth_dir <head fit>/rec_depth --head.scalp_dir <head fit repository>/assets
+#
+# Stages 0 and 1: scripts/run_pipeline.sh with REAL=1 (stage 1: 30 000 iterations).
+# head.scan_depth_dir: depth maps of the capture's head scan; together with the fitted head
+# they carve the hair volume (stage 2b).
+# The settings that differ between the scenes are listed here, even where they equal the
+# defaults of configs/stitch.yaml.
+
+surface:
+  max_anisotropy: 0.5
+
+scalp:
+  gravity: [0.0, 1.0, 0.0]  # capture coordinates: -y is up
+  gravity_bend: 0.4
+  backward_bend: 0.0  # no backward bend
+  scalp_guard: false
+
+field:
+  trace_steps: 250
+  extrusion_window: 4
+
+tracing:
+  steps: 500
+  check_directions: false
+
+viewer:
+  up_dir: neg_y_up

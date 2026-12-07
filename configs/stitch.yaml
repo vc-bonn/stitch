@@ -1,0 +1,129 @@
+# STITCH stages 2 and 3: settings of the method (the defaults of the paper).
+#
+# The settings of the paper's scenes are in configs/scenes/ and go on top of this file:
+#
+#   stitch-field --config configs/stitch.yaml --config configs/scenes/jewfro.yaml ...
+#
+# Later files override earlier ones, and every entry can also be overridden on the command
+# line by its dotted name, e.g. `--surface.max_anisotropy 0.5`. The paths (data, head) are
+# given on the command line. Lengths are in metres.
+
+data:
+  dataset: ""  # data/<scene>: calibration.json and hair/ masks
+  stage1_ply: ""  # stage-1 point cloud, <run>/point_cloud/iteration_<i>/point_cloud.ply
+  calibration: calibration.json  # in the dataset folder
+  hair_dir: hair  # hair masks, in the dataset folder
+
+head:  # outputs of the head fit (separate repository)
+  mesh: ""  # fitted FLAME head mesh (.obj or .ply)
+  depth_dir: ""  # depth of the head mesh per camera, depth_XXXXXX.npy
+  scan_depth_dir: ""  # real captures: depth of the head scan per camera ("" = not used)
+  scalp_dir: ""  # flame_scalp_vertex_indices.npy, flame_scalp_faces.npy
+
+surface:  # stage 2a: hair surfels of the stage-1 reconstruction
+  # which surfels are hair:
+  #   votes:  on the visible surface in some view, and on the hair mask in at least as
+  #           many of those views as not (the published method)
+  #   labels: hair probability of the stage-1 hair labels above label_threshold
+  #           (a later addition, not part of the published method; needs a stage-1
+  #           point cloud with labels)
+  criterion: votes
+  depth_tolerance: 0.001  # on the visible surface: at most this far behind the median depth
+  label_threshold: 0.5  # labels: hair probability (sigmoid of the label) above this
+  require_on_surface: true  # labels: also on the visible surface in at least one view
+  max_anisotropy: 0.3  # keep surfels with scale_1 / scale_0 at most this (scale_0 along the strand)
+  # length limit: keep surfels with scale_0 (the standard deviation along the strand) at
+  # most max_scale (0: no limit). Long surfels in curly hair are mostly wide and cross
+  # several strands; in straight hair they are thin and follow the strands.
+  max_scale: 0.004
+  # long_max_anisotropy > 0 (a later addition, not part of the published method) keeps a
+  # longer surfel if its scale_1 / scale_0 is at most this (e.g. 0.05 for straight hair).
+  # Stage 3 has its own limit (tracing.max_surfel_scale), so long surfels kept here only
+  # shape the field.
+  long_max_anisotropy: 0.0
+
+volume:  # stage 2b: hair volume, a cube around the hair surfels and the head
+  resolution: 64  # coarse cells per axis
+  sub_resolution: 16  # fine cells per coarse cell and axis
+  padding: 0.1  # added to the cube on every side, relative to its size
+  hair_tolerance: 0.01  # hair-mask votes count where a cell is at most this far behind the rendered depth
+
+scalp:  # hair roots and directions at the scalp, shared by stages 2c, 2d and 3
+  # Every root starts from the normal n of the scalp face it lies on, bent first towards
+  # gravity, then towards the back of the head:
+  #   n <- normalize(n + gravity_bend * gravity),  n <- normalize(n + backward_bend * backward)
+  # A bend turns n by atan(bend) if n is perpendicular to the bend direction (0.4: 22 deg),
+  # by at most asin(bend) (0.4: 24 deg), and not at all if they are parallel or opposite
+  # (on the crown, where n points against gravity, only the backward bend acts).
+  # The bent root normal
+  #   - starts the strands traced in the field (it decides their orientation at the root
+  #     and is followed where the field is empty),
+  #   - is the direction in which the optimisation makes strands leave the scalp (sink
+  #     loss) and in which extruded root segments approach it,
+  #   - orients the strands grown from the scalp in stage 3.
+  roots: 100000  # hair roots sampled on the scalp (stage 2)
+  gravity: [0.0, 0.0, -1.0]  # gravity in world coordinates (here z up)
+  backward: [0.0, -1.0, 0.0]  # towards the back of the head, in world coordinates
+  gravity_bend: 0.4  # strength of the bend towards gravity
+  backward_bend: 0.4  # strength of the bend towards the back
+  # geometric prior: the corners of the initial field that neither surfels nor traced
+  # strands reach point away from their closest scalp point; with this option these
+  # directions are bent like the root normals
+  bend_geometric_prior: false
+  # scalp guard: near the scalp the visible surfels often lie flat (hair covering the
+  # roots). The guard blends the directions of the corners within 3 * scalp_guard_sigma
+  # of the scalp that no surfel reaches closely towards the bent normal of the closest
+  # scalp face (weight exp(-d^2 / (2 sigma^2)) at distance d) and frees them from the
+  # surfel fidelity, so that strands lift off the scalp.
+  scalp_guard: false
+  scalp_guard_sigma: 0.005
+
+field:  # stage 2c (initialisation) and 2d (optimisation): structure-tensor field
+  depth: 8  # octree level of the field (2^depth cells per axis over the scene cube)
+  trace_steps: 200  # steps of the strands traced in the field
+  supervision_threshold_init: 0.4  # kinematic prior: use strands active for more of their steps
+  strand_scale: 0.0001  # standard deviation of the strand pseudo-surfels (clamped to a cell)
+  # optimisation (stage 2d): rounds with the supervision threshold lowered by 0.1 from
+  # supervision_threshold_optim while it is positive (0.4, 0.3, 0.2, 0.1)
+  supervision_threshold_optim: 0.4  # strands are supervised with at least this share of steps on the surface
+  iterations: 1000  # per round
+  learning_rate: 0.03  # AdamUniform on the Sobolev parameter
+  fidelity_weight: 1.0  # weight of the fidelity loss (the strand losses have weight 1)
+  smoothness: 0.2  # sigma of the Sobolev parameterisation u = (I + sigma L) x
+  solver_sweeps: 40  # Jacobi sweeps per solve (float32 precision after about 30)
+  max_kinks: 2  # traced strands stop after this many sharp turns
+  sink_rate: 0.4  # strands must move towards the scalp at least at this rate (sink loss, extrusion)
+  dilation_weight: 1000.0  # strand losses: height of the pulse at the first surface hit
+  dilation_sigma: 4.0  # strand losses: width of that pulse (steps)
+  extrusion_window: 4  # steps extrapolated towards the root per extrusion
+  stability_window: 50  # extrusion when the strand loss is stable over this many iterations
+  stability_cv: 0.001  # stable: coefficient of variation below this
+  stability_min_iterations: 0  # no stability test until this many iterations after an extrusion
+  stability_patience: 400  # extrude anyway after this many iterations
+  power_iterations: 3  # power iterations for a tensor's main direction
+  num_threads: 0  # OpenMP threads of the direction disambiguation (0: OpenMP's default)
+
+tracing:  # stage 3: strands traced through the optimised field
+  depth: 10  # octree level of the fine field (2^depth cells per axis over the scene cube)
+  steps: 400  # step limit of the strands traced from the hair surface to the scalp (from the scalp: twice as many)
+  # hair surfels used for the seeds of the tracing: scale_0 at most this (0: all). Seeds
+  # reach 3 scale_0 along a surfel and are also where strands are tested for overlap, so
+  # long surfels make the tracer reject more strands; the paper's stage 3 only saw surfels
+  # up to 4 mm (the length limit of stage 2a).
+  max_surfel_scale: 0.004
+  octree_roots: 100000  # random scalp points added to the fine octree (they only shape the grid near the scalp)
+  scalp_samples: 10000000  # random scalp points: the grid corners nearest to them are the scalp corners
+  check_directions: false  # drop strands that run against the disambiguated coarse field
+  num_threads: 32  # threads of the tracing from the hair surface; the strands depend on it (see the README)
+  power_iterations: 3  # power iterations for a tensor's main direction
+  points_per_strand: 100  # vertices of the output strands (evenly resampled)
+  kink_angle: 60.0  # strands are cut at their first turn sharper than this (degrees)
+  smoothing_iterations: 50  # Taubin smoothing (lambda 0.5, mu -0.53), ends fixed
+
+viewer:  # Polyscope views of the stages (needs a display; never changes the results)
+  enabled: false
+  up_dir: z_up  # Polyscope up direction: z_up, neg_y_up, ... (also read by stitch-view)
+  every: 200  # optimisation: iterations between scene updates (also after every extrusion)
+  max_points: 1000000  # at most this many volume cells are shown
+
+debug: false  # CUDA operations: check assertions and synchronise after every kernel (slow)

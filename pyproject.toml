@@ -1,0 +1,111 @@
+# Packaging metadata and tool configuration for STITCH (stages 2 and 3).
+#
+# The package ships a CUDA extension that is compiled against the installed
+# PyTorch, so it must be installed WITHOUT build isolation:
+#
+#     pip install --no-build-isolation -e .
+#
+# Stage 1 (Strand-Surfels, submodules/Strand-Surfels) is installed the same
+# way before this package.
+
+[build-system]
+requires = ["setuptools>=64", "wheel", "ninja"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stitch"
+version = "0.1.0"
+description = "Structure-tensor hair field and scalp-connected strand tracing (STITCH stages 2 and 3)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "Allrez" }]
+keywords = ["hair reconstruction", "structure tensor", "strand tracing", "gaussian surfels"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: C++",
+    "Environment :: GPU :: NVIDIA CUDA :: 12",
+    "Topic :: Scientific/Engineering :: Image Processing",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+# Versions are pinned exactly in environment.yml; here we only state the
+# minimum requirements of the package itself.
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "pillow>=10.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.60",
+    "jaxtyping>=0.2.30",
+    "trimesh>=4.0",
+    "largesteps>=0.2",
+    "tensorboard>=2.14",
+    "polyscope>=2.5",
+    # Also required, but not installable from PyPI (see the README):
+    #   strand-surfels: stage 1, from submodules/Strand-Surfels (--no-build-isolation)
+    #   kaolin: wheels from NVIDIA's index, built for the installed PyTorch and CUDA
+]
+
+[project.scripts]
+stitch-field = "stitch.field.run:main"
+stitch-trace = "stitch.tracing.run:main"
+stitch-view = "stitch.viewer:main"
+
+[project.optional-dependencies]
+dev = ["black", "isort", "pylint", "pytest"]
+
+[project.urls]
+Homepage = "https://github.com/vc-bonn/stitch"
+Repository = "https://github.com/vc-bonn/stitch"
+"Stage 0 (SMHC / LPMVS)" = "https://github.com/Allrez/SMHC-Unofficial-Pytorch"
+"Stage 1 (Strand-Surfels)" = "https://github.com/Allrez/Strand-Surfels"
+
+[tool.setuptools.packages.find]
+include = ["stitch*"]
+
+# ---------------------------------------------------------------------------
+# Tools
+# ---------------------------------------------------------------------------
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+extend-exclude = "^/submodules/"
+
+[tool.isort]
+profile = "black"
+line_length = 100
+known_first_party = ["stitch"]
+# git-ignored files are not formatted
+skip_gitignore = true
+skip_glob = ["submodules/*"]
+
+[tool.pylint.main]
+# compiled extension modules cannot be inspected statically
+extension-pkg-allow-list = ["torch", "polyscope_bindings"]
+ignored-modules = ["stitch._C", "polyscope.imgui"]
+ignore-paths = ["^submodules/.*$"]
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint."messages control"]
+disable = [
+    "invalid-name",            # math-style names (K, R, T, H, W) are used throughout
+    "too-many-arguments",
+    "too-many-positional-arguments",
+    "too-many-locals",
+    "too-many-instance-attributes",
+    "too-many-statements",
+    "too-few-public-methods",
+    "duplicate-code",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "cuda: test requires a CUDA capable GPU",
+    "gui: test requires an OpenGL display",
+]

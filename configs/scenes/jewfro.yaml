@@ -1,0 +1,32 @@
+# jewfro: the "Jewfro" hair model of the CT2Hair dataset, rendered in 136 views at
+# 2048 x 2048 (synthetic scene of the paper). Goes on top of configs/stitch.yaml:
+#
+#   stitch-field --config configs/stitch.yaml --config configs/scenes/jewfro.yaml \
+#       --data.dataset <dataset> --data.stage1_ply <stage-1 run>/point_cloud/iteration_15000/point_cloud.ply \
+#       --head.mesh <head fit>/mesh_final.obj --head.depth_dir <head fit>/depth \
+#       --head.scalp_dir <head fit repository>/assets
+#
+# Stages 0 and 1: scripts/run_pipeline.sh with its defaults (stage 1: 15 000 iterations).
+# The settings that differ between the scenes are listed here, even where they equal the
+# defaults of configs/stitch.yaml.
+
+surface:
+  max_anisotropy: 0.3
+
+scalp:
+  gravity: [0.0, 0.0, -1.0]  # z is up
+  backward: [0.0, -1.0, 0.0]  # towards the back of the head
+  gravity_bend: 0.4
+  backward_bend: 0.4
+  scalp_guard: false
+
+field:
+  trace_steps: 200
+  extrusion_window: 4
+
+tracing:
+  steps: 400
+  check_directions: false
+
+viewer:
+  up_dir: z_up

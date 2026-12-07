@@ -1,0 +1,45 @@
+# Datasets and results (`data` and `output` may be symbolic links, so these
+# patterns have no trailing slash) and local working folders.
+/data
+/output
+/outputs/
+/runs/
+/old_code/
+/tools/
+.github
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# compiled C++ / CUDA extensions
+*.so
+*.o
+*.cubin
+*.ptx
+
+# checkpoints and logs
+*.pth
+*.ckpt
+*.log
+
+# Polyscope settings and screenshots
+.polyscope.ini
+imgui.ini
+screenshot_*.png
+
+# editors and environments
+.vscode/
+.idea/
+.env
+.venv/
+
+# local notes
+CLAUDE.md

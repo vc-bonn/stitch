@@ -1,0 +1,6 @@
+[submodule "submodules/Strand-Surfels"]
+	path = submodules/Strand-Surfels
+	url = https://github.com/Allrez/Strand-Surfels.git
+[submodule "submodules/SMHC-Unofficial-Pytorch"]
+	path = submodules/SMHC-Unofficial-Pytorch
+	url = https://github.com/Allrez/SMHC-Unofficial-Pytorch.git
